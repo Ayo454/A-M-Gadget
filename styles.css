@@ -288,13 +288,13 @@ button { cursor: pointer; }
 .product-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
 .product-card { background:white; border-radius:6px; overflow:hidden; position:relative; }
 .product-image {
-  height:280px; background:#eeece6; display:grid; place-items:center; position:relative;
+  height:280px; background:#eeece6; display:grid; place-items:center; position:relative; overflow:hidden;
 }
 .product-badge { position:absolute; z-index:2; left:14px; top:14px; background:var(--lime); border-radius:30px; padding:7px 9px; font-size:9px; font-weight:800; }
 .wishlist { position:absolute; z-index:2; right:12px; top:12px; width:34px; height:34px; border:0; border-radius:50%; background:white; color:#777; }
 .wishlist.active { color:#ff6656; }
 .product-image-link { position:absolute; inset:0; display:grid; place-items:center; }
-.product-card-image { width:100%; height:100%; padding:28px; object-fit:contain; }
+.product-card-image { box-sizing:border-box; width:100%; height:100%; padding:28px; object-fit:contain; }
 .product-art { width:170px; height:210px; position:relative; }
 .product-phone { width:105px; height:190px; border-radius:20px; background:linear-gradient(145deg,#15161d,#7c7f89); left:33px; top:10px; position:absolute; border:5px solid #25262d; box-shadow:0 18px 25px rgba(0,0,0,.15); }
 .product-phone:before { content:""; position:absolute; width:70px; height:70px; border-radius:18px; left:13px; top:10px; background:linear-gradient(135deg,#ff9e69,#706fe9); }
