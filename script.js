@@ -492,40 +492,46 @@ document.addEventListener("keydown", event => {
 });
 
 const filmDialog = document.querySelector("#filmDialog");
-const filmVideo = filmDialog.querySelector("video");
-const filmStatus = filmDialog.querySelector("[data-film-status]");
 const heroBackgroundVideo = document.querySelector(".hero-background-video");
-const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const playButton = document.querySelector(".play-button");
 
-if (prefersReducedMotion.matches) {
-  heroBackgroundVideo.pause();
-  heroBackgroundVideo.removeAttribute("autoplay");
-}
+if (filmDialog && heroBackgroundVideo && playButton) {
+  const filmVideo = filmDialog.querySelector("video");
+  const filmStatus = filmDialog.querySelector("[data-film-status]");
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-document.querySelector(".play-button").addEventListener("click", () => {
-  filmStatus.textContent = "";
-  heroBackgroundVideo.pause();
-  filmDialog.showModal();
-  filmVideo.play().catch(error => {
-    console.error("Could not start the product film:", error);
-    filmStatus.textContent = "The video could not start. Press Play to try again.";
-  });
-});
+  if (filmVideo && filmStatus) {
+    if (prefersReducedMotion.matches) {
+      heroBackgroundVideo.pause();
+      heroBackgroundVideo.removeAttribute("autoplay");
+    }
 
-filmDialog.querySelector(".film-dialog-close").addEventListener("click", () => filmDialog.close());
-filmDialog.addEventListener("click", event => {
-  if (event.target === filmDialog) filmDialog.close();
-});
-filmDialog.addEventListener("close", () => {
-  filmVideo.pause();
-  filmVideo.currentTime = 0;
-  filmStatus.textContent = "";
-  if (!prefersReducedMotion.matches) {
-    heroBackgroundVideo.play().catch(error => {
-      console.error("Could not resume the hero background video:", error);
+    playButton.addEventListener("click", () => {
+      filmStatus.textContent = "";
+      heroBackgroundVideo.pause();
+      filmDialog.showModal();
+      filmVideo.play().catch(error => {
+        console.error("Could not start the product film:", error);
+        filmStatus.textContent = "The video could not start. Press Play to try again.";
+      });
+    });
+
+    filmDialog.querySelector(".film-dialog-close").addEventListener("click", () => filmDialog.close());
+    filmDialog.addEventListener("click", event => {
+      if (event.target === filmDialog) filmDialog.close();
+    });
+    filmDialog.addEventListener("close", () => {
+      filmVideo.pause();
+      filmVideo.currentTime = 0;
+      filmStatus.textContent = "";
+      if (!prefersReducedMotion.matches) {
+        heroBackgroundVideo.play().catch(error => {
+          console.error("Could not resume the hero background video:", error);
+        });
+      }
     });
   }
-});
+}
 
 productSearch.addEventListener("input", event => {
   const term = event.target.value.trim().toLowerCase();
