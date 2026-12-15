@@ -93,6 +93,7 @@ test("serves the store and keeps the data files private", async t => {
   assert.match(homeHtml, /id="filmDialog"/);
   assert.match(homeHtml, /class="hero-background-video" autoplay muted loop playsinline/);
   assert.match(homeHtml, /Happy New Year 2027!/);
+  assert.match(homeHtml, /Merry Christmas!/);
   assert.match(homeHtml, /data-new-year-banner[^>]*hidden/);
   assert.doesNotMatch(homeHtml, /Shop app|Customer care|Rider portal|Chat or call customer care/);
   assert.match(homeHtml, /class="cart-drawer" inert/);
@@ -114,6 +115,7 @@ test("serves the store and keeps the data files private", async t => {
   assert.match(riderPageHtml, /mobile-web-app-capable/);
   assert.match(riderPageHtml, /data-app-loader/);
   assert.match(riderPageHtml, /Happy New Year 2027!/);
+  assert.match(riderPageHtml, /Merry Christmas!/);
   const riderAppRoute = await fetch(`${baseUrl}/rider`);
   assert.equal(riderAppRoute.status, 200);
   assert.match(await riderAppRoute.text(), /data-install-app/);
@@ -128,6 +130,7 @@ test("serves the store and keeps the data files private", async t => {
   assert.match(shopAppHtml, /mobile-web-app-capable/);
   assert.match(shopAppHtml, /apple-mobile-web-app-capable/);
   assert.match(shopAppHtml, /Happy New Year 2027!/);
+  assert.match(shopAppHtml, /Merry Christmas!/);
   const customerCarePage = await fetch(`${baseUrl}/customercare`);
   assert.equal(customerCarePage.status, 200);
   const customerCareHtml = await customerCarePage.text();
