@@ -613,6 +613,16 @@ function createServer(options = {}) {
     return unsubscribe.href;
   }
 
+  function customerUpdatesUnsubscribeUrl(customer) {
+    const token = crypto.createHmac("sha256", brevoApiKey)
+      .update(`customer-updates:${customer.id}:${customer.email}`)
+      .digest("hex");
+    const unsubscribe = new URL("/api/customer-updates/unsubscribe", publicSiteUrl);
+    unsubscribe.searchParams.set("customerId", customer.id);
+    unsubscribe.searchParams.set("token", token);
+    return unsubscribe.href;
+  }
+
   function findBroadcast(records) {
     return records.find(record => record && record.id === "weekday-broadcast") || null;
   }
@@ -1189,7 +1199,9 @@ function createServer(options = {}) {
       phone: user.phone || "",
       address: user.address || "",
       avatarFile: user.avatarFile || null,
-      avatarType: user.avatarType || null
+      avatarType: user.avatarType || null,
+      emailMarketingConsentAt: user.emailMarketingConsentAt || null,
+      smsMarketingConsentAt: user.smsMarketingConsentAt || null
     };
   }
 
@@ -1289,7 +1301,9 @@ function createServer(options = {}) {
       phone: user.phone || "",
       address: user.address || "",
       avatarUrl: user.avatarFile ? "/api/auth/avatar" : null,
-      vehicleType: user.vehicleType || ""
+      vehicleType: user.vehicleType || "",
+      emailMarketingConsent: Boolean(user.emailMarketingConsentAt),
+      smsMarketingConsent: Boolean(user.smsMarketingConsentAt)
     };
   }
 
@@ -1341,6 +1355,64 @@ function createServer(options = {}) {
         "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"
       });
       response.end("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Email preferences | A&amp;M Gadget</title><body style=\"font-family:Arial,sans-serif;max-width:520px;margin:12vh auto;padding:24px;color:#172033\"><h1>Unsubscribed</h1><p>You will no longer receive weekday marketing emails from A&amp;M Gadget at this address.</p></body></html>");
+      return;
+    }
+
+    if (route === "GET /api/customer-updates/unsubscribe") {
+      const customerId = String(url.searchParams.get("customerId") || "");
+      const token = String(url.searchParams.get("token") || "");
+      const users = await readStore("users.json", []);
+      const customer = users.find(user => user.id === customerId);
+      const expectedToken = brevoApiKey && customer
+        ? crypto.createHmac("sha256", brevoApiKey)
+          .update(`customer-updates:${customer.id}:${customer.email}`)
+          .digest("hex")
+        : "";
+      if (!expectedToken || !/^[a-f0-9]{64}$/i.test(token) || !safeEqual(token, expectedToken)) {
+        jsonResponse(response, 400, { error: "This email preference link is invalid." });
+        return;
+      }
+      const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Email preferences | A&amp;M Gadget</title><body style="font-family:Arial,sans-serif;max-width:520px;margin:12vh auto;padding:24px;color:#172033"><h1>Email preferences</h1><p>Confirm that you want to stop product news and offer emails from A&amp;M Gadget.</p><form method="post" action="/api/customer-updates/unsubscribe"><input type="hidden" name="customerId" value="${escapeHtml(customer.id)}"><input type="hidden" name="token" value="${escapeHtml(token)}"><button type="submit" style="padding:12px 18px">Unsubscribe from email updates</button></form></body></html>`;
+      response.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'"
+      });
+      response.end(page);
+      return;
+    }
+
+    if (route === "POST /api/customer-updates/unsubscribe") {
+      const body = await readRequestBody(request);
+      const customerId = typeof body.customerId === "string" ? body.customerId : "";
+      const token = typeof body.token === "string" ? body.token : "";
+      const customer = await mutateStore("users.json", [], users => {
+        const existing = users.find(user => user.id === customerId);
+        if (!existing) return null;
+        const expectedToken = brevoApiKey
+          ? crypto.createHmac("sha256", brevoApiKey)
+            .update(`customer-updates:${existing.id}:${existing.email}`)
+            .digest("hex")
+          : "";
+        if (!expectedToken || !/^[a-f0-9]{64}$/i.test(token) || !safeEqual(token, expectedToken)) return null;
+        existing.emailMarketingConsentAt = null;
+        existing.emailMarketingUnsubscribedAt = new Date().toISOString();
+        return { id: existing.id, email: existing.email };
+      });
+      if (!customer) {
+        jsonResponse(response, 400, { error: "This email preference link is invalid." });
+        return;
+      }
+      sessions.forEach(session => {
+        if (session.user.id === customer.id) session.user.emailMarketingConsentAt = null;
+      });
+      await persistSessions();
+      response.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"
+      });
+      response.end("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Email preferences | A&amp;M Gadget</title><body style=\"font-family:Arial,sans-serif;max-width:520px;margin:12vh auto;padding:24px;color:#172033\"><h1>Unsubscribed</h1><p>You will no longer receive product news and offer emails from A&amp;M Gadget. You can still change SMS preferences in your customer account.</p></body></html>");
       return;
     }
 
@@ -1746,6 +1818,130 @@ function createServer(options = {}) {
         });
       }
       jsonResponse(response, 200, { payoutRequest: { id: payout.id, status: payout.status } });
+      return;
+    }
+
+    if (route === "GET /api/admin/customer-contacts") {
+      const session = getSession(request);
+      if (!session || session.user.role !== "admin") {
+        jsonResponse(response, 403, { error: "Sign in as the store admin to view customer contacts." });
+        return;
+      }
+      const users = await readStore("users.json", []);
+      jsonResponse(response, 200, {
+        customers: users.map(user => ({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          phone: user.phone || "",
+          emailMarketingConsent: Boolean(user.emailMarketingConsentAt),
+          smsMarketingConsent: Boolean(user.smsMarketingConsentAt)
+        })),
+        integrations: {
+          emailConfigured: isBroadcastEmailConfigured(),
+          smsConfigured: isBroadcastSmsConfigured()
+        }
+      });
+      return;
+    }
+
+    if (route === "POST /api/admin/customer-messages") {
+      const session = getSession(request);
+      if (!session || session.user.role !== "admin") {
+        jsonResponse(response, 403, { error: "Sign in as the store admin to message customers." });
+        return;
+      }
+      const body = await readRequestBody(request);
+      const customerId = typeof body.customerId === "string" ? body.customerId : "";
+      const subject = typeof body.subject === "string" ? body.subject.trim() : "";
+      const emailMessage = typeof body.emailMessage === "string" ? body.emailMessage.trim() : "";
+      const smsMessage = typeof body.smsMessage === "string" ? body.smsMessage.trim() : "";
+      if ((body.subject !== undefined && typeof body.subject !== "string") ||
+          (body.emailMessage !== undefined && typeof body.emailMessage !== "string") ||
+          (body.smsMessage !== undefined && typeof body.smsMessage !== "string")) {
+        throw Object.assign(new Error("Enter the customer update as text."), { status: 400 });
+      }
+      if (!emailMessage && !smsMessage) {
+        throw Object.assign(new Error("Write an email or SMS update before sending."), { status: 400 });
+      }
+      if (emailMessage && (!subject || subject.length > 120 || emailMessage.length > 2000)) {
+        throw Object.assign(new Error("Email updates need a subject of up to 120 characters and a message of up to 2000 characters."), { status: 400 });
+      }
+      const smsOptOutText = " To stop, contact A&M Gadget customer care.";
+      if (smsMessage && smsMessage.length > 160 - smsOptOutText.length) {
+        throw Object.assign(new Error(`SMS updates must be ${160 - smsOptOutText.length} characters or fewer so the opt-out instruction fits.`), { status: 400 });
+      }
+      const users = await readStore("users.json", []);
+      const customer = users.find(user => user.id === customerId);
+      if (!customer) {
+        jsonResponse(response, 404, { error: "Registered customer not found." });
+        return;
+      }
+      const hasEmailConsent = Boolean(customer.email && customer.emailMarketingConsentAt);
+      const hasSmsConsent = Boolean(customer.phone && customer.smsMarketingConsentAt);
+      if (emailMessage && !hasEmailConsent) {
+        jsonResponse(response, 403, { error: "This customer has not opted in to email updates." });
+        return;
+      }
+      if (smsMessage && !hasSmsConsent) {
+        jsonResponse(response, 403, { error: "This customer has not opted in to SMS updates." });
+        return;
+      }
+      if ((hasEmailConsent && !emailMessage) || (hasSmsConsent && !smsMessage)) {
+        jsonResponse(response, 400, { error: "Prepare a message for every channel this customer opted into." });
+        return;
+      }
+      if (emailMessage && !isBroadcastEmailConfigured()) {
+        jsonResponse(response, 503, { error: "Email delivery is not configured. Set BREVO_API_KEY and BREVO_SENDER_EMAIL on the API server." });
+        return;
+      }
+      if (smsMessage && !isBroadcastSmsConfigured()) {
+        jsonResponse(response, 503, { error: "SMS delivery is not configured. Set the Brevo SMS sender and OAuth credentials on the API server." });
+        return;
+      }
+
+      const channels = [];
+      if (emailMessage) {
+        channels.push({
+          name: "email",
+          send: () => sendBrevoEmail({
+            recipientEmail: customer.email,
+            recipientName: customer.name || "Customer",
+            subject,
+            title: subject,
+            paragraphs: [emailMessage],
+            unsubscribeUrl: customerUpdatesUnsubscribeUrl(customer)
+          })
+        });
+      }
+      if (smsMessage) {
+        channels.push({
+          name: "sms",
+          send: () => sendBrevoSms({
+            recipientPhone: customer.phone,
+            content: `${smsMessage}${smsOptOutText}`
+          })
+        });
+      }
+      const results = await Promise.allSettled(channels.map(channel => channel.send()));
+      const delivery = { email: false, sms: false };
+      const failedChannels = [];
+      results.forEach((result, index) => {
+        const channel = channels[index].name;
+        if (result.status === "fulfilled") delivery[channel] = true;
+        else {
+          failedChannels.push(channel);
+          console.error(`Could not send opted-in customer ${channel} update:`, result.reason.message);
+        }
+      });
+      if (failedChannels.length) {
+        jsonResponse(response, 502, {
+          error: `Could not send the customer update by ${failedChannels.join(" and ")}. Check the channel status before retrying.`,
+          delivery
+        });
+        return;
+      }
+      jsonResponse(response, 200, { delivery });
       return;
     }
 
@@ -2191,6 +2387,37 @@ function createServer(options = {}) {
       return;
     }
 
+    if (route === "PUT /api/account/communication-preferences") {
+      const session = getSession(request);
+      if (!session || session.user.role !== "customer") {
+        jsonResponse(response, 403, { error: "Sign in to update your communication preferences." });
+        return;
+      }
+      const body = await readRequestBody(request);
+      if (typeof body.emailMarketingConsent !== "boolean" ||
+          typeof body.smsMarketingConsent !== "boolean") {
+        throw Object.assign(new Error("Choose whether to receive email and SMS product updates."), { status: 400 });
+      }
+      const updatedAt = new Date().toISOString();
+      const updatedCustomer = await mutateStore("users.json", [], users => {
+        const customer = users.find(user => user.id === session.user.id);
+        if (!customer) return null;
+        customer.emailMarketingConsentAt = body.emailMarketingConsent ? updatedAt : null;
+        customer.smsMarketingConsentAt = body.smsMarketingConsent ? updatedAt : null;
+        if (body.emailMarketingConsent) customer.emailMarketingUnsubscribedAt = null;
+        return customer;
+      });
+      if (!updatedCustomer) {
+        jsonResponse(response, 404, { error: "Customer account not found." });
+        return;
+      }
+      session.user.emailMarketingConsentAt = updatedCustomer.emailMarketingConsentAt;
+      session.user.smsMarketingConsentAt = updatedCustomer.smsMarketingConsentAt;
+      await persistSessions();
+      jsonResponse(response, 200, { user: userDetails(session) });
+      return;
+    }
+
     if (route === "GET /api/auth/session") {
       const session = getSession(request);
       jsonResponse(response, 200, { user: userDetails(session) });
@@ -2235,6 +2462,11 @@ function createServer(options = {}) {
       const password = typeof body.password === "string" ? body.password : "";
       const phone = typeof body.phone === "string" ? body.phone.trim() : "";
       const address = typeof body.address === "string" ? body.address.trim() : "";
+      if ((body.emailMarketingConsent !== undefined && typeof body.emailMarketingConsent !== "boolean") ||
+          (body.smsMarketingConsent !== undefined && typeof body.smsMarketingConsent !== "boolean")) {
+        throw Object.assign(new Error("Communication preferences must be selected as true or false."), { status: 400 });
+      }
+      const registeredAt = new Date().toISOString();
       const avatar = validateAvatar(body.avatar);
       if (!name || name.length > 80) throw Object.assign(new Error("Enter your name (up to 80 characters)."), { status: 400 });
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -2280,6 +2512,8 @@ function createServer(options = {}) {
           address,
           avatarFile,
           avatarType: avatar ? avatar.contentType : null,
+          emailMarketingConsentAt: body.emailMarketingConsent ? registeredAt : null,
+          smsMarketingConsentAt: body.smsMarketingConsent ? registeredAt : null,
           salt: salt.toString("hex"),
           passwordHash
         };

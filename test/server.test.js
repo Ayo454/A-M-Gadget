@@ -92,6 +92,8 @@ test("serves the store and keeps the data files private", async t => {
   assert.match(homeHtml, /src="\/videos\/product-film\.mp4"/);
   assert.match(homeHtml, /id="filmDialog"/);
   assert.match(homeHtml, /class="hero-background-video" autoplay muted loop playsinline/);
+  assert.match(homeHtml, /Happy New Year 2027!/);
+  assert.match(homeHtml, /data-new-year-banner[^>]*hidden/);
   assert.doesNotMatch(homeHtml, /Shop app|Customer care|Rider portal|Chat or call customer care/);
   assert.match(homeHtml, /class="cart-drawer" inert/);
   assert.doesNotMatch(homeHtml, /class="cart-drawer" aria-hidden=/);
@@ -111,6 +113,7 @@ test("serves the store and keeps the data files private", async t => {
   assert.doesNotMatch(riderPageHtml, /href="(?:index|admin)(?:\.html|\/|#)/);
   assert.match(riderPageHtml, /mobile-web-app-capable/);
   assert.match(riderPageHtml, /data-app-loader/);
+  assert.match(riderPageHtml, /Happy New Year 2027!/);
   const riderAppRoute = await fetch(`${baseUrl}/rider`);
   assert.equal(riderAppRoute.status, 200);
   assert.match(await riderAppRoute.text(), /data-install-app/);
@@ -124,10 +127,13 @@ test("serves the store and keeps the data files private", async t => {
   assert.match(shopAppHtml, /data-app-loader/);
   assert.match(shopAppHtml, /mobile-web-app-capable/);
   assert.match(shopAppHtml, /apple-mobile-web-app-capable/);
+  assert.match(shopAppHtml, /Happy New Year 2027!/);
   const customerCarePage = await fetch(`${baseUrl}/customercare`);
   assert.equal(customerCarePage.status, 200);
   const customerCareHtml = await customerCarePage.text();
   assert.match(customerCareHtml, /Customer care inbox/);
+  assert.match(customerCareHtml, /careCustomerList/);
+  assert.match(customerCareHtml, /careCustomerMessageForm/);
   assert.match(customerCareHtml, /name="robots" content="noindex,nofollow"/);
   const oldCustomerCarePage = await fetch(`${baseUrl}/customer-care`, { redirect: "manual" });
   assert.equal(oldCustomerCarePage.status, 308);
@@ -309,6 +315,118 @@ test("keeps customer support messages and audio-call signaling private to the cu
   assert.equal(staleHeartbeat.status, 409);
   const expiredActiveCall = await jsonRequest(`${baseUrl}/api/support`, "GET", undefined, customerCookie);
   assert.equal((await expiredActiveCall.json()).thread.call.status, "ended");
+});
+
+test("customer care sends only opted-in customer updates and customers can change preferences", async t => {
+  const sentEmails = [];
+  const sentSms = [];
+  const app = await createTestApp(t, {
+    brevoSmsSender: "AMGadget",
+    brevoOAuthClientId: "test-client-id",
+    brevoOAuthClientSecret: "test-client-secret",
+    brevoFetch: async (url, options) => {
+      if (url === "https://api.brevo.com/realms/partner/oauth/token") {
+        return new Response(JSON.stringify({ access_token: "test-update-sms-token", expires_in: 3600 }), { status: 200 });
+      }
+      if (url === "https://api.brevo.com/v3/smtp/email") {
+        sentEmails.push(JSON.parse(options.body));
+        return new Response("{}", { status: 201 });
+      }
+      if (url === "https://api.brevo.com/v3/transactionalSMS/send") {
+        sentSms.push(JSON.parse(options.body));
+        return new Response("{}", { status: 201 });
+      }
+      throw new Error(`Unexpected Brevo request: ${url}`);
+    }
+  });
+  const baseUrl = await app.listen();
+
+  const unauthorizedContacts = await jsonRequest(`${baseUrl}/api/admin/customer-contacts`);
+  assert.equal(unauthorizedContacts.status, 403);
+  const registration = await jsonRequest(`${baseUrl}/api/auth/register`, "POST", {
+    name: "Updates Customer",
+    email: "updates@example.com",
+    password: "customer-password",
+    phone: "+234 801 234 5678",
+    address: "12 Example Road, Abeokuta",
+    emailMarketingConsent: true,
+    smsMarketingConsent: true
+  });
+  assert.equal(registration.status, 201);
+  const customerCookie = sessionCookie(registration);
+  const customerId = (await registration.json()).user.id;
+
+  const adminLogin = await jsonRequest(`${baseUrl}/api/admin/login`, "POST", {
+    email: "owner@example.com",
+    password: "test-admin-password"
+  });
+  const adminCookie = sessionCookie(adminLogin);
+  const contacts = await jsonRequest(`${baseUrl}/api/admin/customer-contacts`, "GET", undefined, adminCookie);
+  assert.equal(contacts.status, 200);
+  const directory = await contacts.json();
+  assert.equal(directory.customers[0].emailMarketingConsent, true);
+  assert.equal(directory.customers[0].smsMarketingConsent, true);
+
+  const message = await jsonRequest(`${baseUrl}/api/admin/customer-messages`, "POST", {
+    customerId,
+    subject: "Holiday update",
+    emailMessage: "Thank you for shopping with us.",
+    smsMessage: "Thank you for shopping with A&M Gadget."
+  }, adminCookie);
+  assert.equal(message.status, 200);
+  assert.deepEqual((await message.json()).delivery, { email: true, sms: true });
+  const emailUpdate = sentEmails.find(email => email.subject === "Holiday update");
+  assert.ok(emailUpdate);
+  assert.equal(emailUpdate.to[0].email, "updates@example.com");
+  assert.match(emailUpdate.htmlContent, /Unsubscribe from email updates/);
+  assert.equal(sentSms[0].recipient, "2348012345678");
+  assert.match(sentSms[0].content, /To stop, contact A&M Gadget customer care/);
+
+  const updatedPreferences = await jsonRequest(`${baseUrl}/api/account/communication-preferences`, "PUT", {
+    emailMarketingConsent: true,
+    smsMarketingConsent: false
+  }, customerCookie);
+  assert.equal(updatedPreferences.status, 200);
+  assert.equal((await updatedPreferences.json()).user.smsMarketingConsent, false);
+  const afterPreferenceChange = await jsonRequest(
+    `${baseUrl}/api/admin/customer-contacts`,
+    "GET",
+    undefined,
+    adminCookie
+  );
+  assert.equal((await afterPreferenceChange.json()).customers[0].smsMarketingConsent, false);
+
+  const emailOnlyMessage = await jsonRequest(`${baseUrl}/api/admin/customer-messages`, "POST", {
+    customerId,
+    subject: "Email update",
+    emailMessage: "Your email preferences are saved."
+  }, adminCookie);
+  assert.equal(emailOnlyMessage.status, 200);
+  assert.deepEqual((await emailOnlyMessage.json()).delivery, { email: true, sms: false });
+
+  const deniedSms = await jsonRequest(`${baseUrl}/api/admin/customer-messages`, "POST", {
+    customerId,
+    smsMessage: "Please review this update."
+  }, adminCookie);
+  assert.equal(deniedSms.status, 403);
+  assert.equal(sentSms.length, 1);
+
+  const unsubscribeLink = emailUpdate.htmlContent.match(/href="([^"]+)"[^>]*>Unsubscribe from email updates/);
+  assert.ok(unsubscribeLink);
+  const unsubscribeUrl = new URL(unsubscribeLink[1].replace(/&amp;/g, "&"));
+  const unsubscribePage = await fetch(`${baseUrl}${unsubscribeUrl.pathname}${unsubscribeUrl.search}`);
+  assert.equal(unsubscribePage.status, 200);
+  const unsubscribeResponse = await fetch(`${baseUrl}${unsubscribeUrl.pathname}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      customerId: unsubscribeUrl.searchParams.get("customerId"),
+      token: unsubscribeUrl.searchParams.get("token")
+    }).toString()
+  });
+  assert.equal(unsubscribeResponse.status, 200);
+  const customerSession = await jsonRequest(`${baseUrl}/api/auth/session`, "GET", undefined, customerCookie);
+  assert.equal((await customerSession.json()).user.emailMarketingConsent, false);
 });
 
 test("registers customers and stores only salted password hashes", async t => {

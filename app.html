@@ -57,6 +57,11 @@
             <label>Phone number<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="+234 801 234 5678" required></label>
             <label>Delivery address<textarea name="address" autocomplete="street-address" minlength="5" maxlength="300" rows="2" required></textarea></label>
             <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+            <fieldset class="app-consent-group">
+              <legend>Optional product news and offers</legend>
+              <label class="app-checkbox-label"><input name="emailMarketingConsent" type="checkbox"> Email me product news and offers.</label>
+              <label class="app-checkbox-label"><input name="smsMarketingConsent" type="checkbox"> Text me product news and offers.</label>
+            </fieldset>
             <button class="app-primary-button" type="submit">Create account</button>
           </form>
         </div>
@@ -97,6 +102,11 @@
             </div>
             <div class="app-hero-orbit" aria-hidden="true"><span>A&amp;M</span></div>
           </section>
+          <aside class="app-holiday-banner" data-new-year-banner aria-label="New Year greeting" hidden>
+            <span aria-hidden="true">🎆</span>
+            <div><strong>Happy New Year 2027!</strong><small>Start the year with something brilliant.</small></div>
+            <span class="app-holiday-star" aria-hidden="true">✦</span>
+          </aside>
           <article class="app-promo-card">
             <div><span class="app-kicker">JUST LANDED</span><h2>Fresh tech.<br>New possibilities.</h2><p>See what's new in the gadget collection.</p></div>
             <span class="app-promo-symbol" aria-hidden="true">✦</span>
@@ -125,6 +135,15 @@
             <div><span>Email</span><strong id="appAccountEmail">—</strong></div>
             <div><span>Phone</span><strong id="appAccountPhone">—</strong></div>
             <div><span>Delivery address</span><strong id="appAccountAddress">—</strong></div>
+            <form class="app-preference-form" id="appCommunicationPreferences">
+              <fieldset class="app-consent-group">
+                <legend>Optional product news and offers</legend>
+                <label class="app-checkbox-label"><input id="emailMarketingConsent" name="emailMarketingConsent" type="checkbox"> Email updates</label>
+                <label class="app-checkbox-label"><input id="smsMarketingConsent" name="smsMarketingConsent" type="checkbox"> SMS updates</label>
+                <button class="app-secondary-button" type="submit">Save preferences</button>
+                <p id="appPreferenceFeedback" role="status" aria-live="polite"></p>
+              </fieldset>
+            </form>
             <button type="button" class="app-secondary-button" id="appLogout">Sign out</button>
           </div>
         </section>
@@ -202,6 +221,7 @@
     </section>
   </div>
 
+  <script src="/seasonal-banner.js"></script>
   <script src="/pwa.js"></script>
   <script src="/app.js"></script>
 </body>

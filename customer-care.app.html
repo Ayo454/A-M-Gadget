@@ -45,9 +45,16 @@
     </section>
     <section class="care-workspace" id="careWorkspace" hidden>
       <aside class="care-inbox">
-        <div class="care-inbox-heading"><div><span class="app-kicker">CUSTOMER CARE</span><h1>Inbox</h1></div><button id="careRefresh" type="button" aria-label="Refresh conversations">↻</button></div>
+        <div class="care-inbox-heading">
+          <div><span class="app-kicker">CUSTOMER CARE</span><h1 id="careInboxTitle">Inbox</h1></div>
+          <div class="care-inbox-actions">
+            <button id="careRefresh" type="button" aria-label="Refresh conversations">↻</button>
+            <button id="careDirectoryToggle" type="button" aria-pressed="false">Customers</button>
+          </div>
+        </div>
         <p class="care-inbox-summary" id="careInboxSummary">Loading conversations...</p>
         <div class="care-thread-list" id="careThreadList" aria-label="Customer conversations"></div>
+        <div class="care-customer-list" id="careCustomerList" aria-label="Registered customers" hidden></div>
       </aside>
       <section class="care-conversation" aria-label="Selected conversation">
         <div class="care-empty" id="careEmpty"><strong>Select a conversation</strong><p>Customer messages and call requests will appear in your inbox.</p></div>
@@ -68,6 +75,23 @@
             <button type="submit" class="app-primary-button">Send reply</button>
           </form>
         </div>
+        <section class="care-customer-compose" id="careCustomerCompose" hidden aria-label="Send customer updates">
+          <div class="care-chat-header">
+            <div><span class="app-kicker">REGISTERED CUSTOMER</span><h2 id="careComposeCustomerName">Customer</h2><p id="careComposeCustomerContact"></p></div>
+          </div>
+          <p class="care-compose-consent" id="careComposeConsent"></p>
+          <form class="care-customer-message-form" id="careCustomerMessageForm" hidden>
+            <div id="careEmailChannel">
+              <label>Email subject<input id="careEmailSubject" name="subject" type="text" maxlength="120" placeholder="A&amp;M Gadget update" required></label>
+              <label>Email message<textarea id="careEmailMessage" name="emailMessage" rows="5" maxlength="2000" placeholder="Write the email update..." required></textarea></label>
+            </div>
+            <div id="careSmsChannel">
+              <label>SMS message<textarea id="careSmsMessage" name="smsMessage" rows="3" maxlength="110" placeholder="Write the text message..." required></textarea></label>
+              <small>SMS includes opt-out instructions and is limited to one standard-length message.</small>
+            </div>
+            <button type="submit" class="app-primary-button">Send opted-in updates</button>
+          </form>
+        </section>
       </section>
     </section>
   </main>

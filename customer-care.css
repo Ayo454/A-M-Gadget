@@ -10,9 +10,12 @@
 .care-inbox { min-width:0; display:flex; flex-direction:column; padding:17px 12px 12px; border-right:1px solid var(--app-line); background:#fbfcf9; }
 .care-inbox-heading { display:flex; align-items:center; justify-content:space-between; gap:9px; padding:0 5px; }
 .care-inbox-heading h1 { margin:5px 0 0; font-size:20px; letter-spacing:-.04em; }
-.care-inbox-heading button { width:32px; height:32px; border:1px solid var(--app-line); border-radius:8px; background:white; color:#61665e; font-size:18px; }
+.care-inbox-actions { display:flex; align-items:center; gap:5px; }
+.care-inbox-heading button { min-width:32px; height:32px; padding:0 8px; border:1px solid var(--app-line); border-radius:8px; background:white; color:#61665e; font-size:10px; font-weight:800; }
+.care-inbox-heading #careRefresh { font-size:18px; }
+.care-inbox-heading button[aria-pressed="true"] { border-color:#dfe6ce; background:#f0f4e5; color:#37441e; }
 .care-inbox-summary { min-height:20px; margin:9px 5px 7px; color:var(--app-muted); font-size:9px; }
-.care-thread-list { display:grid; align-content:start; gap:5px; flex:1; overflow:auto; }
+.care-thread-list, .care-customer-list { display:grid; align-content:start; gap:5px; flex:1; overflow:auto; }
 .care-thread-button { display:grid; gap:5px; padding:11px; border:1px solid transparent; border-radius:9px; background:transparent; color:var(--app-ink); text-align:left; }
 .care-thread-button:hover, .care-thread-button.active { border-color:#dfe6ce; background:#f0f4e5; }
 .care-thread-button-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
@@ -40,6 +43,15 @@
 .care-message-form { display:flex; align-items:flex-end; gap:9px; padding:12px; border-top:1px solid var(--app-line); }
 .care-message-form textarea { flex:1; min-height:42px; max-height:120px; resize:vertical; padding:10px 11px; border:1px solid var(--app-line); border-radius:8px; color:var(--app-ink); font:inherit; font-size:10px; }
 .care-message-form button { min-height:42px; }
+.care-customer-compose { min-height:100%; display:flex; flex:1; flex-direction:column; }
+.care-compose-consent { margin:0; padding:12px 18px; color:var(--app-muted); font-size:10px; line-height:1.5; }
+.care-customer-message-form { display:grid; align-content:start; gap:14px; padding:0 18px 18px; }
+.care-customer-message-form > div { display:grid; gap:8px; }
+.care-customer-message-form label { display:grid; gap:5px; color:#4f535b; font-size:10px; font-weight:800; }
+.care-customer-message-form input, .care-customer-message-form textarea { width:100%; min-height:40px; padding:10px; border:1px solid var(--app-line); border-radius:8px; color:var(--app-ink); font:inherit; font-size:11px; }
+.care-customer-message-form textarea { min-height:90px; resize:vertical; }
+.care-customer-message-form small { color:var(--app-muted); font-size:9px; }
+.care-customer-message-form button { justify-self:start; }
 
 @media (max-width:760px) {
   .care-main { min-height:calc(100vh - 58px); padding:10px; }
@@ -52,4 +64,6 @@
   .care-messages { max-height:45vh; padding:13px; }
   .care-message-form { padding:9px; }
   .care-message-form button { padding:0 10px; }
+  .care-customer-compose .care-chat-header { padding:13px; }
+  .care-customer-message-form { padding:0 13px 13px; }
 }

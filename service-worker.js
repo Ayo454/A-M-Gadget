@@ -1,4 +1,4 @@
-const CACHE_NAME = "am-gadget-app-shell-v11";
+const CACHE_NAME = "am-gadget-app-shell-v12";
 const APP_SHELL = [
   "/",
   "/app",
@@ -21,6 +21,7 @@ const APP_SHELL = [
   "/styles.css",
   "/app.js",
   "/customer-care.js",
+  "/seasonal-banner.js",
   "/rider.js",
   "/admin.js",
   "/pwa.js",
@@ -35,6 +36,7 @@ const STATIC_ASSETS = new Set([
   "/styles.css",
   "/app.js",
   "/customer-care.js",
+  "/seasonal-banner.js",
   "/rider.js",
   "/admin.js",
   "/pwa.js",

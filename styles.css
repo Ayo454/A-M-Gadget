@@ -121,6 +121,18 @@ button { cursor: pointer; }
   pointer-events: none;
   background: linear-gradient(90deg, rgba(13,13,18,.84), rgba(13,13,18,.58) 46%, rgba(13,13,18,.25));
 }
+.site-holiday-banner {
+  position:absolute; z-index:3; top:22px; right:24px; width:min(240px,calc(100% - 48px));
+  display:flex; align-items:center; gap:11px; padding:11px 13px;
+  border:1px solid rgba(216,255,98,.3); border-radius:12px;
+  background:rgba(17,17,24,.82); color:white; box-shadow:0 10px 28px rgba(0,0,0,.2);
+  backdrop-filter:blur(12px);
+}
+.site-holiday-banner[hidden] { display:none; }
+.site-holiday-banner > span { font-size:29px; line-height:1; }
+.site-holiday-banner div { display:grid; gap:3px; }
+.site-holiday-banner strong { color:var(--lime); font-size:12px; }
+.site-holiday-banner small { color:#d5d5dc; font-size:9px; line-height:1.45; }
 .hero-copy { position: relative; padding: 94px 40px 80px clamp(24px, 8vw, 130px); z-index: 2; }
 .eyebrow {
   display: flex; align-items: center; gap: 10px;
@@ -576,6 +588,10 @@ footer p a { margin-left:8px; color:var(--lime); font-weight:800; text-decoratio
   .header { top:32px; }
   .announcement button { right:12px; }
   .header { height:70px; padding:0 18px; }
+  .site-holiday-banner { top:12px; right:12px; width:190px; padding:8px 10px; }
+  .site-holiday-banner > span { font-size:24px; }
+  .site-holiday-banner strong { font-size:10px; }
+  .site-holiday-banner small { font-size:8px; }
   .nav { top:102px; flex-direction:column; }
   .icon-button:first-child { display:none; }
   .hero { grid-template-columns:1fr; min-height:760px; }

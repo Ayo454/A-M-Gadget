@@ -454,6 +454,8 @@ function refreshAccountPanel() {
   document.querySelector("#appAccountEmail").textContent = appUser.email;
   document.querySelector("#appAccountPhone").textContent = appUser.phone || "Not provided";
   document.querySelector("#appAccountAddress").textContent = appUser.address || "Not provided";
+  document.querySelector("#emailMarketingConsent").checked = Boolean(appUser.emailMarketingConsent);
+  document.querySelector("#smsMarketingConsent").checked = Boolean(appUser.smsMarketingConsent);
 }
 
 async function setAppUser(user) {
@@ -462,7 +464,8 @@ async function setAppUser(user) {
   appShell.hidden = false;
   refreshAccountPanel();
   await loadAppOrders();
-  if (new URLSearchParams(window.location.search).get("view") === "support") showAppView("support");
+  const requestedView = new URLSearchParams(window.location.search).get("view");
+  if (requestedView === "support" || requestedView === "account") showAppView(requestedView);
 }
 
 function setSupportFeedback(message, isError = false) {
@@ -974,9 +977,13 @@ appRegisterForm.addEventListener("submit", async event => {
   const button = appRegisterForm.querySelector('button[type="submit"]');
   button.disabled = true;
   try {
+    const formData = new FormData(appRegisterForm);
+    const registration = Object.fromEntries(formData);
+    registration.emailMarketingConsent = formData.has("emailMarketingConsent");
+    registration.smsMarketingConsent = formData.has("smsMarketingConsent");
     const result = await appRequest("/api/auth/register", {
       method: "POST",
-      body: JSON.stringify(Object.fromEntries(new FormData(appRegisterForm)))
+      body: JSON.stringify(registration)
     });
     await setAppUser(result.user);
     appRegisterForm.reset();
@@ -986,6 +993,33 @@ appRegisterForm.addEventListener("submit", async event => {
       ? "An account with this email already exists. Sign in with that account instead."
       : error.message;
     setAuthFeedback(message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#appCommunicationPreferences").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const feedback = document.querySelector("#appPreferenceFeedback");
+  button.disabled = true;
+  feedback.textContent = "";
+  feedback.classList.remove("error");
+  try {
+    const result = await appRequest("/api/account/communication-preferences", {
+      method: "PUT",
+      body: JSON.stringify({
+        emailMarketingConsent: form.elements.emailMarketingConsent.checked,
+        smsMarketingConsent: form.elements.smsMarketingConsent.checked
+      })
+    });
+    appUser = result.user;
+    refreshAccountPanel();
+    feedback.textContent = "Your preferences have been saved.";
+  } catch (error) {
+    feedback.textContent = error.message;
+    feedback.classList.add("error");
   } finally {
     button.disabled = false;
   }

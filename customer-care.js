@@ -3,12 +3,18 @@ const careWorkspace = document.querySelector("#careWorkspace");
 const careLoginForm = document.querySelector("#careLoginForm");
 const careFeedback = document.querySelector("#careFeedback");
 const careThreadList = document.querySelector("#careThreadList");
+const careCustomerList = document.querySelector("#careCustomerList");
 const careEmpty = document.querySelector("#careEmpty");
 const careChat = document.querySelector("#careChat");
 const careMessageForm = document.querySelector("#careMessageForm");
+const careCustomerCompose = document.querySelector("#careCustomerCompose");
+const careCustomerMessageForm = document.querySelector("#careCustomerMessageForm");
 const careRemoteAudio = document.querySelector("#careRemoteAudio");
 let careSelectedId = "";
 let careThreads = [];
+let careCustomers = [];
+let careSelectedCustomer = null;
+let careMode = "inbox";
 let carePollTimer = null;
 let carePollPending = false;
 let careSelectedThread = null;
@@ -35,6 +41,7 @@ async function careRequest(url, options = {}) {
   if (!response.ok) {
     const error = new Error(result.error || "The request could not be completed.");
     error.status = response.status;
+    error.delivery = result.delivery || null;
     throw error;
   }
   return result;
@@ -50,6 +57,20 @@ function showCareLogin(message = "") {
   carePollTimer = null;
   closeCareCall();
   careCallId = "";
+  careSelectedId = "";
+  careSelectedThread = null;
+  careThreads = [];
+  careCustomers = [];
+  careSelectedCustomer = null;
+  careMode = "inbox";
+  careThreadList.replaceChildren();
+  careCustomerList.replaceChildren();
+  careThreadList.hidden = false;
+  careCustomerList.hidden = true;
+  careCustomerCompose.hidden = true;
+  document.querySelector("#careInboxTitle").textContent = "Inbox";
+  document.querySelector("#careDirectoryToggle").textContent = "Customers";
+  document.querySelector("#careDirectoryToggle").setAttribute("aria-pressed", "false");
   careLogin.hidden = false;
   careWorkspace.hidden = true;
   document.querySelector("#careSignOut").hidden = true;
@@ -60,6 +81,13 @@ function showCareWorkspace() {
   careLogin.hidden = true;
   careWorkspace.hidden = false;
   document.querySelector("#careSignOut").hidden = false;
+  careMode = "inbox";
+  careThreadList.hidden = false;
+  careCustomerList.hidden = true;
+  careCustomerCompose.hidden = true;
+  document.querySelector("#careInboxTitle").textContent = "Inbox";
+  document.querySelector("#careDirectoryToggle").textContent = "Customers";
+  document.querySelector("#careDirectoryToggle").setAttribute("aria-pressed", "false");
   loadCareInbox().catch(error => showCareFeedback(error.message, true));
   window.clearInterval(carePollTimer);
   carePollTimer = window.setInterval(() => {
@@ -110,6 +138,119 @@ function renderCareThreads() {
     button.addEventListener("click", () => selectCareThread(thread.customerId));
     careThreadList.append(button);
   });
+}
+
+function renderCareCustomers() {
+  careCustomerList.replaceChildren();
+  if (!careCustomers.length) {
+    const empty = document.createElement("p");
+    empty.className = "care-inbox-summary";
+    empty.textContent = "No registered customers yet.";
+    careCustomerList.append(empty);
+    return;
+  }
+  careCustomers.forEach(customer => {
+    const button = document.createElement("button");
+    const name = document.createElement("strong");
+    const contact = document.createElement("p");
+    const consent = document.createElement("p");
+    button.type = "button";
+    button.className = `care-thread-button ${careSelectedCustomer && customer.id === careSelectedCustomer.id ? "active" : ""}`;
+    name.textContent = customer.name;
+    contact.textContent = customer.email;
+    consent.textContent = [
+      customer.emailMarketingConsent ? "Email opted in" : "",
+      customer.smsMarketingConsent ? "SMS opted in" : ""
+    ].filter(Boolean).join(" · ") || "No update consent";
+    button.append(name, contact, consent);
+    button.addEventListener("click", () => selectCareCustomer(customer));
+    careCustomerList.append(button);
+  });
+}
+
+async function loadCareCustomers() {
+  const result = await careRequest("/api/admin/customer-contacts");
+  careCustomers = result.customers;
+  renderCareCustomers();
+  document.querySelector("#careInboxSummary").textContent =
+    `${careCustomers.length} registered customer${careCustomers.length === 1 ? "" : "s"} · ` +
+    `Brevo email ${result.integrations.emailConfigured ? "ready" : "not configured"} · ` +
+    `SMS ${result.integrations.smsConfigured ? "ready" : "not configured"}`;
+  if (careSelectedCustomer) {
+    careSelectedCustomer = careCustomers.find(customer => customer.id === careSelectedCustomer.id) || null;
+    if (careSelectedCustomer) showCareCustomerComposer(careSelectedCustomer);
+  }
+}
+
+function showCareCustomerComposer(customer) {
+  if (!careSelectedCustomer || careSelectedCustomer.id !== customer.id) {
+    careCustomerMessageForm.reset();
+  }
+  careSelectedCustomer = customer;
+  careEmpty.hidden = true;
+  careChat.hidden = true;
+  careCustomerCompose.hidden = false;
+  document.querySelector("#careComposeCustomerName").textContent = customer.name;
+  document.querySelector("#careComposeCustomerContact").textContent =
+    [customer.email, customer.phone].filter(Boolean).join(" · ");
+
+  const emailEnabled = customer.emailMarketingConsent && Boolean(customer.email);
+  const smsEnabled = customer.smsMarketingConsent && Boolean(customer.phone);
+  document.querySelector("#careEmailChannel").hidden = !emailEnabled;
+  document.querySelector("#careSmsChannel").hidden = !smsEnabled;
+  document.querySelector("#careEmailSubject").disabled = !emailEnabled;
+  document.querySelector("#careEmailSubject").required = emailEnabled;
+  document.querySelector("#careEmailMessage").disabled = !emailEnabled;
+  document.querySelector("#careEmailMessage").required = emailEnabled;
+  document.querySelector("#careSmsMessage").disabled = !smsEnabled;
+  document.querySelector("#careSmsMessage").required = smsEnabled;
+  careCustomerMessageForm.hidden = !emailEnabled && !smsEnabled;
+
+  const channels = [
+    emailEnabled ? "email" : "",
+    smsEnabled ? "SMS" : ""
+  ].filter(Boolean);
+  document.querySelector("#careComposeConsent").textContent = channels.length
+    ? `This customer opted in to ${channels.join(" and ")} updates. Messages will only go to those channels.`
+    : "This customer has not opted in to email or SMS updates. No message can be sent.";
+  renderCareCustomers();
+}
+
+function selectCareCustomer(customer) {
+  showCareCustomerComposer(customer);
+}
+
+function setCareMode(mode) {
+  careMode = mode;
+  const showingCustomers = mode === "customers";
+  document.querySelector("#careInboxTitle").textContent = showingCustomers ? "Customers" : "Inbox";
+  const toggle = document.querySelector("#careDirectoryToggle");
+  toggle.textContent = showingCustomers ? "Inbox" : "Customers";
+  toggle.setAttribute("aria-pressed", String(showingCustomers));
+  careThreadList.hidden = showingCustomers;
+  careCustomerList.hidden = !showingCustomers;
+  if (showingCustomers) {
+    if (!careSelectedCustomer) {
+      careEmpty.hidden = false;
+      careChat.hidden = true;
+      careCustomerCompose.hidden = true;
+      careEmpty.querySelector("strong").textContent = "Select a customer";
+      careEmpty.querySelector("p").textContent = "Choose a registered customer to see their opted-in channels.";
+    }
+    loadCareCustomers().catch(error => showCareFeedback(error.message, true));
+  } else {
+    careCustomerCompose.hidden = true;
+    if (!careSelectedId) {
+      careEmpty.hidden = false;
+      careChat.hidden = true;
+      careEmpty.querySelector("strong").textContent = "Select a conversation";
+      careEmpty.querySelector("p").textContent = "Customer messages and call requests will appear in your inbox.";
+    } else {
+      careEmpty.hidden = true;
+      careChat.hidden = false;
+    }
+    loadCareInbox().catch(error => showCareFeedback(error.message, true));
+  }
 }
 
 function renderCareMessages(thread) {
@@ -384,6 +525,40 @@ careMessageForm.addEventListener("submit", async event => {
   }
 });
 
+careCustomerMessageForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!careSelectedCustomer) return;
+  const customer = careSelectedCustomer;
+  const button = careCustomerMessageForm.querySelector('button[type="submit"]');
+  const body = { customerId: customer.id };
+  if (customer.emailMarketingConsent && customer.email) {
+    body.subject = document.querySelector("#careEmailSubject").value;
+    body.emailMessage = document.querySelector("#careEmailMessage").value;
+  }
+  if (customer.smsMarketingConsent && customer.phone) {
+    body.smsMessage = document.querySelector("#careSmsMessage").value;
+  }
+  button.disabled = true;
+  try {
+    const result = await careRequest("/api/admin/customer-messages", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+    careCustomerMessageForm.reset();
+    showCareFeedback(`Message sent by ${[
+      result.delivery.email ? "email" : "",
+      result.delivery.sms ? "SMS" : ""
+    ].filter(Boolean).join(" and ")}.`);
+  } catch (error) {
+    const delivery = error.delivery
+      ? ` Email ${error.delivery.email ? "sent" : "not sent"}; SMS ${error.delivery.sms ? "sent" : "not sent"}.`
+      : "";
+    showCareFeedback(`${error.message}${delivery}`, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 careLoginForm.addEventListener("submit", async event => {
   event.preventDefault();
   const values = Object.fromEntries(new FormData(careLoginForm));
@@ -405,7 +580,12 @@ careLoginForm.addEventListener("submit", async event => {
 });
 
 document.querySelector("#careRefresh").addEventListener("click", () => {
-  loadCareInbox().catch(error => showCareFeedback(error.message, true));
+  const refresh = careMode === "customers" ? loadCareCustomers : loadCareInbox;
+  refresh().catch(error => showCareFeedback(error.message, true));
+});
+
+document.querySelector("#careDirectoryToggle").addEventListener("click", () => {
+  setCareMode(careMode === "customers" ? "inbox" : "customers");
 });
 
 document.querySelector("#careSignOut").addEventListener("click", async () => {
