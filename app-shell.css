@@ -102,7 +102,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .app-hero button span { margin-left:5px; font-size:14px; }
 .app-hero-orbit { width:150px; height:150px; flex:0 0 150px; display:grid; place-items:center; border:1px solid rgba(216,255,98,.32); border-radius:50%; background:radial-gradient(circle,#d8ff62 0 13%,rgba(216,255,98,.16) 14% 38%,transparent 39%); box-shadow:0 0 60px rgba(216,255,98,.12); transform:rotate(-12deg); }
 .app-hero-orbit span { color:var(--app-lime); font-size:13px; font-weight:900; letter-spacing:.08em; }
-.app-holiday-banner { display:flex; align-items:center; gap:12px; margin:0 0 16px; padding:12px 15px; border:1px solid var(--app-line); border-radius:11px; background:var(--app-dark); color:white; }
+.app-holiday-banner { position:sticky; top:68px; z-index:15; display:flex; align-items:center; gap:12px; margin:0 0 16px; padding:12px 15px; border:1px solid var(--app-line); border-radius:11px; background:var(--app-dark); color:white; }
 .app-holiday-banner > span:first-child { font-size:26px; line-height:1; }
 .app-holiday-banner div { display:grid; flex:1; gap:3px; }
 .app-holiday-banner strong { color:var(--app-lime); font-size:11px; }
@@ -356,6 +356,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 
 @media (max-width: 600px) {
   .app-topbar { min-height:58px; gap:8px; padding:8px 12px; }
+  .app-holiday-banner { top:58px; }
   .app-brand { min-width:0; }
   .app-brand img { width:34px; height:34px; }
   .app-brand strong { font-size:12px; }
